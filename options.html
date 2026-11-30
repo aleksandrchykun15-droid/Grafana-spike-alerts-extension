@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Grafana Site Watch — settings</title>
+<style>
+  :root { --bg:#fff; --fg:#1f1f1f; --muted:#666; --line:#e3e3e3; --accent:#1a73e8; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#202124; --fg:#e8eaed; --muted:#9aa0a6; --line:#3c4043; --accent:#8ab4f8; } }
+  body { margin:0 auto; max-width:980px; padding:16px; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  h1 { font-size:20px; } h2 { font-size:16px; margin-top:24px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px 16px; }
+  label { display:flex; flex-direction:column; gap:3px; color:var(--muted); font-size:12px; }
+  textarea { width:100%; box-sizing:border-box; font:13px/1.5 ui-monospace, Consolas, monospace; color:var(--fg); background:transparent; border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+  input, select { font:inherit; color:var(--fg); background:transparent; border:1px solid var(--line); border-radius:6px; padding:4px 6px; }
+  input[type=checkbox] { width:16px; height:16px; }
+  .rule { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:8px 0; }
+  .rule header { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .rule header b { flex:1; } .rule header small { color:var(--muted); }
+  .rule .grid { grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); }
+  .rule.off .grid { opacity:.45; }
+  .bar { display:flex; gap:8px; margin-top:16px; align-items:center; }
+  button { font:inherit; padding:6px 14px; border-radius:6px; border:1px solid var(--line); background:transparent; color:var(--fg); cursor:pointer; }
+  button.primary { background:var(--accent); color:var(--bg); border-color:var(--accent); }
+  #saved { color:var(--muted); }
+  p.hint { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<h1>Grafana Site Watch — settings</h1>
+<p class="hint">Thresholds are in the panel's own units. Rules marked “server” watch a shared server,
+so you get one alert per server, not one per site.</p>
+
+<h2>Sites</h2>
+<p class="hint">One per line: a Site info dashboard URL or just a site name (<code>crm-example</code>) —
+the other variables (web, SQL and Redis hosts) are resolved automatically. Text after <code>#</code> is a comment.
+No need to keep tabs open: requests go through one pinned background Grafana tab.</p>
+<textarea id="targets" rows="8" spellcheck="false" placeholder="crm-example&#10;crm-golden-demo   # demo&#10;https://grafana.creatio.com/d/KFiZ_LDWz/site-info?var-sitename=..."></textarea>
+
+<h2>General</h2>
+<div class="grid" id="general"></div>
+
+<h2>Rules</h2>
+<div id="rules"></div>
+
+<div class="bar">
+  <button id="reset">Reset rules to defaults</button>
+  <span id="saved"></span>
+</div>
+<script src="config.js"></script>
+<script src="options.js"></script>
+</body>
+</html>

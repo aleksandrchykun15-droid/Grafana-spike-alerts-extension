@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --bg:#fff; --fg:#1f1f1f; --muted:#666; --line:#e3e3e3; --bad:#d93025; --warn:#b06000; --ok:#188038; --link:#1a73e8; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#202124; --fg:#e8eaed; --muted:#9aa0a6; --line:#3c4043; --bad:#f28b82; --warn:#fdd663; --ok:#81c995; --link:#8ab4f8; } }
+  body { margin:0; width:420px; font:13px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  header { display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:14px; margin:0; flex:1; }
+  button { font:inherit; padding:4px 10px; border:1px solid var(--line); border-radius:6px; background:transparent; color:var(--fg); cursor:pointer; }
+  button:hover { border-color:var(--muted); }
+  #sites { max-height:480px; overflow:auto; }
+  .site { padding:8px 12px; border-bottom:1px solid var(--line); }
+  .site .name { font-weight:600; cursor:pointer; }
+  .site .meta { color:var(--muted); font-size:12px; }
+  .ok { color:var(--ok); } .err { color:var(--warn); }
+  .p { margin:6px 0 0; padding-left:8px; border-left:3px solid var(--bad); }
+  .p a { color:var(--link); text-decoration:none; font-weight:500; } .p a:hover { text-decoration:underline; }
+  .p .msg { color:var(--muted); font-size:12px; }
+  .empty { padding:16px 12px; color:var(--muted); }
+  .paused { padding:8px 12px; background:var(--line); font-size:12px; }
+  .tag { font-size:11px; color:var(--muted); font-weight:400; margin-left:6px; }
+  footer { padding:6px 12px; color:var(--muted); font-size:12px; display:flex; gap:12px; }
+  footer a { color:var(--link); cursor:pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Grafana Site Watch</h1>
+  <button id="pause"></button>
+  <button id="run">Check now</button>
+</header>
+<div id="pausedBar" class="paused" hidden>Paused: no checks and no alerts until you press Resume.</div>
+<div id="sites"></div>
+<footer>
+  <span id="last"></span>
+  <span style="flex:1"></span>
+  <a id="test">Test notification</a>
+  <a id="opts">Settings</a>
+</footer>
+<script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+Grafana Site Watch - install
+============================
+
+Watches Creatio sites on the Grafana "Site info" dashboard (grafana.creatio.com)
+and shows a desktop notification on site down, app pool restart, CPU/memory/disk
+spikes and SQL blocking. Click a notification to open the chart.
+
+1. Unzip somewhere permanent (e.g. C:\Tools\grafana-site-watch).
+   Chrome loads the extension from that folder, so don't delete it.
+2. Open chrome://extensions and turn on "Developer mode" (top right).
+3. Click "Load unpacked" and select the folder that contains manifest.json.
+4. Turn on automatic updates (once, no admin needed) - in PowerShell:
+     powershell -ExecutionPolicy Bypass -File C:\Tools\grafana-site-watch\tools\install-updater.ps1
+5. Pin the extension: puzzle icon on the toolbar -> pin "Grafana Site Watch".
+6. Click the icon -> Settings. Add your sites, one per line: just the site name
+   (crm-example) or a full Site info dashboard URL. Changes save automatically.
+7. Make sure you are signed in to https://grafana.creatio.com in this Chrome profile.
+
+Notes
+- No need to keep dashboard tabs open. The extension keeps one small pinned
+  Grafana tab (robots.txt) to run its requests - leave it open.
+- Pause / Resume in the popup stops all checks and alerts (badge shows "off").
+- Click "Test notification" in the popup. If nothing shows up, check Windows
+  Settings -> System -> Notifications: Google Chrome must be allowed and
+  Do Not Disturb off.
+- Updates come from GitHub every hour; the extension reloads itself and says so.
+  Log: %LOCALAPPDATA%\GrafanaSiteWatch\update.log
+
+Details: README.md
