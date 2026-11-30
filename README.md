@@ -7,6 +7,11 @@ around the event.
 
 ## Install
 
+**Recommended: Chrome Web Store** (no developer mode, Chrome installs updates by itself):
+open the store link, click **Add to Chrome**. _(Link: added here after the first store review.)_
+
+**From source** (development; updates through `tools/`):
+
 1. Download the code: **Code → Download ZIP** on
    https://github.com/aleksandrchykun15-droid/Grafana-spike-alerts-extension and unzip it somewhere
    permanent, e.g. `C:\Tools\grafana-site-watch` (Chrome loads the extension from that folder).
@@ -98,5 +103,7 @@ raise the interval.
 - `fetcher.js` — `fetchPanels` (runs inside the Grafana tab): dashboard variables and panel queries.
 - `detect.js` — the rules.
 - `config.js` — default settings.
-- `tools/` — updater scripts (Windows Task Scheduler).
+- `tools/` — updater for unpacked installs (native messaging host, optional scheduled task).
+- `scripts/build-store.py`, `store/`, `.github/workflows/publish-store.yml` — Chrome Web Store package, listing texts and automatic publishing (see `store/PUBLISHING.md`).
+- `PRIVACY.md` — privacy policy (linked from the store listing).
 - `popup.*`, `options.*` — UI.

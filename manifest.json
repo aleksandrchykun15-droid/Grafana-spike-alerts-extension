@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Grafana Site Watch",
-  "version": "0.4.0",
-  "description": "Watches Creatio sites on the Grafana Site info dashboard and notifies on downtime, app pool restarts, CPU/memory/disk spikes and SQL blocking.",
-  "permissions": ["tabs", "alarms", "notifications", "storage", "scripting", "nativeMessaging"],
+  "version": "0.5.0",
+  "description": "Alerts on Creatio site problems from the Grafana Site info dashboard: downtime, restarts, CPU/memory/disk spikes, SQL blocking.",
+  "permissions": ["alarms", "notifications", "storage", "scripting", "nativeMessaging"],
   "host_permissions": ["https://grafana.creatio.com/*"],
   "background": { "service_worker": "background.js" },
   "action": {

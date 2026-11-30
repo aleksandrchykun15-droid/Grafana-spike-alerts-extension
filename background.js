@@ -81,7 +81,11 @@ async function reloadIfUpdatedOnDisk() {
 // native messaging host that tools/install-updater.ps1 registers for the current user.
 const NATIVE_HOST = 'grafana_site_watch.updater';
 
+// Store builds have no nativeMessaging permission: Chrome itself installs updates there.
+const UPDATES_BY_CHROME = typeof chrome.runtime.sendNativeMessage !== 'function';
+
 function nativeCall(cmd) {
+  if (UPDATES_BY_CHROME) return Promise.resolve({ status: 'managed', message: 'updated by Chrome Web Store' });
   return new Promise(resolve => {
     try {
       chrome.runtime.sendNativeMessage(NATIVE_HOST, { cmd }, resp => {
@@ -95,6 +99,7 @@ function nativeCall(cmd) {
 
 // Ask GitHub (through the host) whether a newer version exists; cached for maxAgeMs.
 async function checkForUpdate(maxAgeMs) {
+  if (UPDATES_BY_CHROME) return { status: 'managed' };
   const { updateInfo, updateNotified } = await chrome.storage.local.get(['updateInfo', 'updateNotified']);
   const loaded = chrome.runtime.getManifest().version;
   if (updateInfo && updateInfo.loaded === loaded && Date.now() - updateInfo.at < maxAgeMs) return updateInfo;

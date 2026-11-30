@@ -1,0 +1,103 @@
+# Publishes a new version to the Chrome Web Store when the version in manifest.json changes on main.
+# Can also be started by hand (Actions -> Publish to Chrome Web Store -> Run workflow).
+#
+# One-time setup (see store/PUBLISHING.md):
+#   secrets  CWS_SERVICE_ACCOUNT_KEY  JSON key of the Google Cloud service account
+#            CWS_PUBLISHER_ID         Developer Dashboard -> Publisher -> Settings
+#            CWS_EXTENSION_ID         the item's ID (Package tab)
+# Until the secrets exist the workflow only builds the zip (downloadable from the run page).
+
+name: Publish to Chrome Web Store
+
+on:
+  push:
+    branches: [main]
+    paths: [manifest.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Did the version change?
+        id: ver
+        run: |
+          new=$(jq -r .version manifest.json)
+          old=$(git show HEAD~1:manifest.json 2>/dev/null | jq -r .version || echo none)
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          if [ "$new" != "$old" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "manifest version: $old -> $new"
+
+      - name: Build store package
+        if: steps.ver.outputs.changed == 'true'
+        id: build
+        run: python3 scripts/build-store.py --github-output
+
+      - uses: actions/upload-artifact@v4
+        if: steps.ver.outputs.changed == 'true'
+        with:
+          name: grafana-site-watch-${{ steps.ver.outputs.new }}
+          path: ${{ steps.build.outputs.zip }}
+
+      - name: Secrets present?
+        if: steps.ver.outputs.changed == 'true'
+        id: has
+        env:
+          KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
+          PUB: ${{ secrets.CWS_PUBLISHER_ID }}
+          ITEM: ${{ secrets.CWS_EXTENSION_ID }}
+        run: |
+          if [ -n "$KEY" ] && [ -n "$PUB" ] && [ -n "$ITEM" ]; then echo "ok=true" >> "$GITHUB_OUTPUT";
+          else echo "ok=false" >> "$GITHUB_OUTPUT"; echo "::notice::Store secrets not set: built the zip only."; fi
+
+      - name: Google access token
+        if: steps.has.outputs.ok == 'true'
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+
+      - name: Upload and submit for review
+        if: steps.has.outputs.ok == 'true'
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          PUB: ${{ secrets.CWS_PUBLISHER_ID }}
+          ITEM: ${{ secrets.CWS_EXTENSION_ID }}
+          ZIP: ${{ steps.build.outputs.zip }}
+        run: |
+          set -euo pipefail
+          base="https://chromewebstore.googleapis.com"
+          item="publishers/$PUB/items/$ITEM"
+          echo "Uploading $ZIP"
+          up=$(curl -sS --fail-with-body -X POST -H "Authorization: Bearer $TOKEN" -T "$ZIP" "$base/upload/v2/$item:upload")
+          echo "$up"
+          state=$(echo "$up" | jq -r '.uploadState // empty')
+          for i in $(seq 1 30); do
+            case "$state" in
+              *IN_PROGRESS*) sleep 10
+                st=$(curl -sS --fail-with-body -H "Authorization: Bearer $TOKEN" "$base/v2/$item:fetchStatus")
+                echo "$st"
+                state=$(echo "$st" | jq -r '.lastAsyncUploadState // .uploadState // empty') ;;
+              *) break ;;
+            esac
+          done
+          case "$state" in
+            *FAIL*|*NOT_FOUND*) echo "::error::Upload failed: $state"; exit 1 ;;
+          esac
+          echo "Submitting for review"
+          curl -sS --fail-with-body -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{}' "$base/v2/$item:publish"
+          echo
+          echo "::notice::Version ${{ steps.ver.outputs.new }} submitted. It goes live after the Chrome Web Store review."
