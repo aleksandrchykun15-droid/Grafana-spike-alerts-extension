@@ -44,6 +44,38 @@ $('#run').onclick = async () => {
   $('#run').disabled = false; $('#run').textContent = 'Check now';
   render();
 };
+// ---- updates ----
+function showUpdate(info) {
+  const bar = $('#updateBar'), txt = $('#updText'), btn = $('#updBtn');
+  bar.hidden = true; btn.hidden = true; bar.className = 'upd';
+  if (!info) return;
+  const id = chrome.runtime.id;
+  if (info.status === 'available') {
+    txt.textContent = `Version ${info.remote} is available (you have ${info.local || chrome.runtime.getManifest().version}).`;
+    btn.hidden = false; btn.disabled = false; btn.textContent = 'Update';
+  } else if (info.status === 'updated') {
+    txt.textContent = `Updated to ${info.remote}. Restarting the extension…`;
+  } else if (info.status === 'git') {
+    txt.textContent = `Version ${info.remote} is on GitHub. This folder is a git copy: run git pull there.`;
+  } else if (info.status === 'no-host') {
+    bar.className = 'upd err';
+    txt.textContent = `One-click updates are not set up. In the extension folder run: powershell -ExecutionPolicy Bypass -File tools\\install-updater.ps1 (extension ID ${id}).`;
+  } else if (info.status === 'error') {
+    bar.className = 'upd err';
+    txt.textContent = 'Update check failed: ' + (info.message || 'unknown error');
+  } else return;
+  bar.hidden = false;
+}
+$('#updBtn').onclick = async () => {
+  $('#updBtn').disabled = true; $('#updBtn').textContent = 'Updating…';
+  showUpdate(await chrome.runtime.sendMessage({ type: 'doUpdate' }));
+};
+(async () => {
+  const { updateInfo } = await chrome.storage.local.get('updateInfo');
+  if (updateInfo && updateInfo.loaded === chrome.runtime.getManifest().version) showUpdate(updateInfo);
+  showUpdate(await chrome.runtime.sendMessage({ type: 'checkUpdate', maxAgeMs: 10 * 60000 }));
+})();
+
 $('#pause').onclick = async () => {
   const { paused } = await chrome.storage.local.get('paused');
   await chrome.storage.local.set({ paused: !paused });

@@ -48,7 +48,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (!changes.paused.newValue) runCycle();
   }
 });
-chrome.alarms.onAlarm.addListener(a => { if (a.name === ALARM) reloadIfUpdatedOnDisk().then(() => runCycle()); });
+chrome.alarms.onAlarm.addListener(a => {
+  if (a.name === ALARM) reloadIfUpdatedOnDisk().then(() => runCycle()).then(() => checkForUpdate(6 * 3600000));
+});
 
 // ---------- auto-update ----------
 // tools/update.ps1 (run by Windows Task Scheduler) copies new versions from GitHub into this
@@ -74,6 +76,50 @@ async function reloadIfUpdatedOnDisk() {
   } catch (e) { /* manifest mid-copy or unreadable: try next cycle */ }
 }
 
+// ---------- Update button ----------
+// The extension can't write its own files, so the work is done by tools/update.ps1 through a
+// native messaging host that tools/install-updater.ps1 registers for the current user.
+const NATIVE_HOST = 'grafana_site_watch.updater';
+
+function nativeCall(cmd) {
+  return new Promise(resolve => {
+    try {
+      chrome.runtime.sendNativeMessage(NATIVE_HOST, { cmd }, resp => {
+        const err = chrome.runtime.lastError;
+        if (err) resolve({ status: 'no-host', message: err.message });
+        else resolve(resp || { status: 'error', message: 'empty answer from the updater' });
+      });
+    } catch (e) { resolve({ status: 'no-host', message: e.message }); }
+  });
+}
+
+// Ask GitHub (through the host) whether a newer version exists; cached for maxAgeMs.
+async function checkForUpdate(maxAgeMs) {
+  const { updateInfo, updateNotified } = await chrome.storage.local.get(['updateInfo', 'updateNotified']);
+  const loaded = chrome.runtime.getManifest().version;
+  if (updateInfo && updateInfo.loaded === loaded && Date.now() - updateInfo.at < maxAgeMs) return updateInfo;
+  const r = await nativeCall('check');
+  const info = Object.assign({}, r, { at: Date.now(), loaded });
+  if (info.status === 'available' && !versionNewer(info.remote, loaded)) info.status = 'up-to-date';
+  await chrome.storage.local.set({ updateInfo: info });
+  if (info.status === 'available' && updateNotified !== info.remote) {
+    await chrome.storage.local.set({ updateNotified: info.remote });
+    await notify('Grafana Site Watch: update available', `Version ${info.remote} is out (you have ${loaded}). Open the extension and click Update.`, REPO_URL + '/commits/main');
+  }
+  return info;
+}
+
+async function doUpdate() {
+  const loaded = chrome.runtime.getManifest().version;
+  const r = await nativeCall('update');
+  await chrome.storage.local.set({ updateInfo: Object.assign({}, r, { at: 0, loaded }) });
+  if (r.status === 'updated') {
+    await chrome.storage.local.set({ updatedFrom: loaded });
+    setTimeout(() => chrome.runtime.reload(), 300); // let the popup get the answer first
+  }
+  return r;
+}
+
 async function announceUpdate() {
   const { updatedFrom } = await chrome.storage.local.get('updatedFrom');
   if (!updatedFrom) return;
@@ -84,6 +130,8 @@ async function announceUpdate() {
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (msg && msg.type === 'runNow') { runCycle(true).then(() => reply({ ok: true })); return true; }
+  if (msg && msg.type === 'checkUpdate') { checkForUpdate(msg.maxAgeMs || 0).then(reply); return true; }
+  if (msg && msg.type === 'doUpdate') { doUpdate().then(reply); return true; }
   if (msg && msg.type === 'test') {
     notify('Grafana Site Watch: test', 'This is how alerts will look. Click to open the dashboard.',
       `${GRAFANA_ORIGIN}/d/${DASHBOARD_UID}`).then(() => reply({ ok: true }));

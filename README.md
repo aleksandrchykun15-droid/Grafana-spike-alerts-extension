@@ -12,10 +12,11 @@ around the event.
    permanent, e.g. `C:\Tools\grafana-site-watch` (Chrome loads the extension from that folder).
 2. Open `chrome://extensions` and turn on **Developer mode** (top right).
 3. Click **Load unpacked** and select that folder (the one that contains `manifest.json`).
-4. Turn on automatic updates (once, no admin rights needed):
+4. Enable updates (once, no admin rights needed; after step 3):
    ```powershell
    powershell -ExecutionPolicy Bypass -File C:\Tools\grafana-site-watch\tools\install-updater.ps1
    ```
+   Add `-AutoHourly` to also install updates automatically every hour.
 5. Pin the extension icon to the toolbar (puzzle icon → pin).
 6. Open **Settings** (from the popup, or right-click the icon → Options) and add your sites.
    Changes are saved automatically.
@@ -25,22 +26,28 @@ around the event.
 
 ## Updates
 
-`tools/install-updater.ps1` creates a Windows scheduled task, `GrafanaSiteWatch-Update`, for the
-current user. At logon and every hour it runs `tools/update.ps1`, which compares the local
-`manifest.json` version with the one on GitHub (`main`). When GitHub is newer, it downloads the
-branch and copies the files into the extension folder. Within a minute the extension sees the newer
-version on disk, reloads itself and shows "Grafana Site Watch updated". Settings and the site list
-are kept.
+When a newer version is pushed to GitHub, the popup shows **"Version X is available — Update"**
+(and one desktop notification per version). Clicking **Update** downloads it into the extension
+folder and the extension restarts itself on the new version; settings and the site list are kept.
+
+How it works: a Chrome extension cannot write its own files, so `tools/install-updater.ps1`
+registers a Chrome *native messaging host* for the current user
+(`HKCU\Software\Google\Chrome\NativeMessagingHosts\grafana_site_watch.updater` →
+`%LOCALAPPDATA%\GrafanaSiteWatch\grafana_site_watch.updater.json`). Only this extension's ID may
+call it. The host (`tools/native-host.cmd` → `native-host.ps1`) runs `tools/update.ps1`, which
+compares the local `manifest.json` version with the one on GitHub (`main`) and, on Update,
+downloads the branch and copies the files (manifest last). The extension checks every 6 hours and
+whenever the popup is opened (cached 10 minutes).
 
 - Log: `%LOCALAPPDATA%\GrafanaSiteWatch\update.log`
-- Update now: `powershell -ExecutionPolicy Bypass -File tools\update.ps1`
-- Turn off: `powershell -ExecutionPolicy Bypass -File tools\install-updater.ps1 -Uninstall`
-- A folder that is a git clone is never touched by the updater (use `git pull` there).
+- Update from the command line: `powershell -ExecutionPolicy Bypass -File tools\update.ps1`
+- Automatic hourly updates: run `install-updater.ps1 -AutoHourly` (scheduled task `GrafanaSiteWatch-Update`)
+- Turn everything off: `install-updater.ps1 -Uninstall`
+- If the popup says updates are not set up although you ran the installer, run it again with
+  `-ExtensionId <ID shown in the popup>` (the ID is normally worked out from the folder path).
+- A folder that is a git clone is never overwritten (use `git pull` there).
 
 Publishing a new version: change the code, bump `version` in `manifest.json`, push to `main`.
-
-Windows: if no notifications appear, check Settings → System → Notifications — notifications for
-Google Chrome must be on and Do Not Disturb off.
 
 ## Which sites are checked
 

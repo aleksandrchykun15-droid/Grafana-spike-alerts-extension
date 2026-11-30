@@ -19,6 +19,9 @@
   .p a { color:var(--link); text-decoration:none; font-weight:500; } .p a:hover { text-decoration:underline; }
   .p .msg { color:var(--muted); font-size:12px; }
   .empty { padding:16px 12px; color:var(--muted); }
+  .upd { padding:8px 12px; background:#e8f0fe; color:#174ea6; font-size:12px; display:flex; align-items:center; gap:8px; }
+  .upd span { flex:1; } .upd.err { background:var(--line); color:var(--fg); }
+  @media (prefers-color-scheme: dark) { .upd { background:#1e3a5f; color:#d2e3fc; } }
   .paused { padding:8px 12px; background:var(--line); font-size:12px; }
   .tag { font-size:11px; color:var(--muted); font-weight:400; margin-left:6px; }
   footer { padding:6px 12px; color:var(--muted); font-size:12px; display:flex; gap:12px; }
@@ -31,6 +34,7 @@
   <button id="pause"></button>
   <button id="run">Check now</button>
 </header>
+<div id="updateBar" class="upd" hidden><span id="updText"></span> <button id="updBtn" hidden>Update</button></div>
 <div id="pausedBar" class="paused" hidden>Paused: no checks and no alerts until you press Resume.</div>
 <div id="sites"></div>
 <footer>

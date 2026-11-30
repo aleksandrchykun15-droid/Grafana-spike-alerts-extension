@@ -9,8 +9,10 @@ spikes and SQL blocking. Click a notification to open the chart.
    Chrome loads the extension from that folder, so don't delete it.
 2. Open chrome://extensions and turn on "Developer mode" (top right).
 3. Click "Load unpacked" and select the folder that contains manifest.json.
-4. Turn on automatic updates (once, no admin needed) - in PowerShell:
+4. Enable updates (once, no admin needed) - in PowerShell:
      powershell -ExecutionPolicy Bypass -File C:\Tools\grafana-site-watch\tools\install-updater.ps1
+   Then the popup shows an "Update" button whenever a new version is on GitHub.
+   (Add -AutoHourly to the command to install updates automatically every hour.)
 5. Pin the extension: puzzle icon on the toolbar -> pin "Grafana Site Watch".
 6. Click the icon -> Settings. Add your sites, one per line: just the site name
    (crm-example) or a full Site info dashboard URL. Changes save automatically.
@@ -23,7 +25,7 @@ Notes
 - Click "Test notification" in the popup. If nothing shows up, check Windows
   Settings -> System -> Notifications: Google Chrome must be allowed and
   Do Not Disturb off.
-- Updates come from GitHub every hour; the extension reloads itself and says so.
-  Log: %LOCALAPPDATA%\GrafanaSiteWatch\update.log
+- Updates come from GitHub: click "Update" in the popup; the extension restarts
+  on the new version and keeps your settings. Log: %LOCALAPPDATA%\GrafanaSiteWatch\update.log
 
 Details: README.md
