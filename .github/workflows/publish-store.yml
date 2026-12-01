@@ -64,11 +64,20 @@ jobs:
       - name: Google access token
         if: steps.has.outputs.ok == 'true'
         id: auth
-        uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
-          token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+        env:
+          KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
+        # Signs a JWT with the service-account key and trades it at oauth2.googleapis.com directly,
+        # so no extra Google Cloud API (IAM Credentials) has to be enabled.
+        run: |
+          set -euo pipefail
+          pip install --quiet google-auth requests
+          token=$(python3 -c "
+          import json, os, google.auth.transport.requests as r
+          from google.oauth2 import service_account
+          c = service_account.Credentials.from_service_account_info(json.loads(os.environ['KEY']), scopes=['https://www.googleapis.com/auth/chromewebstore'])
+          c.refresh(r.Request()); print(c.token)")
+          echo "::add-mask::$token"
+          echo "access_token=$token" >> "$GITHUB_OUTPUT"
 
       - name: Upload and submit for review
         if: steps.has.outputs.ok == 'true'
