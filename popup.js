@@ -82,6 +82,30 @@ $('#pause').onclick = async () => {
   render();
 };
 $('#test').onclick = () => chrome.runtime.sendMessage({ type: 'test' });
+
+// Store installs (Chrome adds update_url to their manifest): ask Chrome to fetch a newer version
+// now instead of waiting for its periodic check, and restart into it.
+if (chrome.runtime.getManifest().update_url && chrome.runtime.requestUpdateCheck) {
+  const a = $('#storeUpd');
+  a.hidden = false;
+  a.onclick = async () => {
+    a.textContent = 'Checking…';
+    try {
+      const r = await chrome.runtime.requestUpdateCheck();
+      const status = typeof r === 'string' ? r : r && r.status;
+      if (status === 'update_available') {
+        a.textContent = 'Updating to ' + ((r && r.version) || 'new version') + '…';
+        setTimeout(() => chrome.runtime.reload(), 1500);
+      } else if (status === 'throttled') {
+        a.textContent = 'Checked recently, try later';
+      } else {
+        a.textContent = 'Up to date';
+      }
+    } catch (e) {
+      a.textContent = 'Update check failed';
+    }
+  };
+}
 $('#opts').onclick = () => chrome.runtime.openOptionsPage();
 chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && (c.sites || c.paused)) render(); });
 render();

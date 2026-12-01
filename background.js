@@ -377,3 +377,6 @@ async function doCycle() {
 
   await updateBadge();
 }
+
+// Store installs: apply a downloaded update right away (Chrome otherwise waits until the worker is idle).
+chrome.runtime.onUpdateAvailable.addListener(() => chrome.runtime.reload());
