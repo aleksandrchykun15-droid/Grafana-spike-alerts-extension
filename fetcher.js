@@ -11,11 +11,21 @@ async function fetchPanels(uid, panelIds, vars, knownVars, fromMs, toMs) {
   const reEscape = s => s.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&');
   const VAR_RE = /\$\{(\w+)(?::\w+)?\}|\[\[(\w+)\]\]|\$(\w+)/g;
 
-  async function getJson(url, init) {
+  // Grafana's session token must be rotated every few minutes; its own UI does it on a 401 by
+  // calling /api/user/auth-tokens/rotate. The runner tab has no Grafana UI, so do the same here,
+  // otherwise a still-valid login looks "expired".
+  let rotation = null;
+  const rotate = () => rotation || (rotation = fetch('/api/user/auth-tokens/rotate', { method: 'POST', credentials: 'same-origin' })
+    .then(r => r.ok, () => false));
+
+  async function getJson(url, init, retried) {
     let r;
     try { r = await fetch(url, Object.assign({ credentials: 'same-origin' }, init)); }
     catch (e) { return { error: 'network: ' + e.message }; }
-    if (r.status === 401) return { auth: true };
+    if (r.status === 401) {
+      if (!retried && await rotate()) return getJson(url, init, true);
+      return { auth: true };
+    }
     const ct = r.headers.get('content-type') || '';
     if (!ct.includes('json')) return r.redirected ? { auth: true } : { error: url + ' -> ' + r.status + ' (not json)' };
     const body = await r.json();
