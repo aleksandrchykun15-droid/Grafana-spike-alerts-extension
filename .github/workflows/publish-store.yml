@@ -1,5 +1,7 @@
 # Publishes a new version to the Chrome Web Store when the version in manifest.json changes on main.
 # Can also be started by hand (Actions -> Publish to Chrome Web Store -> Run workflow).
+# Also runs every 3 hours: the store refuses uploads while the previous version is in review,
+# so a version pushed during a review is submitted automatically once that review ends.
 #
 # One-time setup (see store/PUBLISHING.md):
 #   secrets  CWS_SERVICE_ACCOUNT_KEY  JSON key of the Google Cloud service account
@@ -14,6 +16,8 @@ on:
     branches: [main]
     paths: [manifest.json]
   workflow_dispatch:
+  schedule:
+    - cron: '17 */3 * * *'
 
 permissions:
   contents: read
@@ -32,7 +36,7 @@ jobs:
           new=$(jq -r .version manifest.json)
           old=$(git show HEAD~1:manifest.json 2>/dev/null | jq -r .version || echo none)
           echo "new=$new" >> "$GITHUB_OUTPUT"
-          if [ "$new" != "$old" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "$new" != "$old" ] || [ "${{ github.event_name }}" != "push" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -45,7 +49,7 @@ jobs:
         run: python3 scripts/build-store.py --github-output
 
       - uses: actions/upload-artifact@v5
-        if: steps.ver.outputs.changed == 'true'
+        if: steps.ver.outputs.changed == 'true' && github.event_name != 'schedule'
         with:
           name: grafana-site-watch-${{ steps.ver.outputs.new }}
           path: ${{ steps.build.outputs.zip }}
@@ -95,7 +99,16 @@ jobs:
           up=$(cat up.json); echo "$up"
           if [ "$code" != "200" ]; then
             msg=$(echo "$up" | jq -r '.error.message // empty')
-            echo "::error::Upload refused ($code): $msg. If the previous version is still in review, re-run this workflow after it is approved (or cancel that review in the Developer Dashboard)."
+            shopt -s nocasematch
+            if [[ "$msg" == *"in review"* ]]; then
+              echo "::notice::Previous version is still in review; ${{ steps.ver.outputs.new }} will be submitted by a later scheduled run."
+              exit 0
+            fi
+            if [[ "$msg" == *version* ]]; then
+              echo "::notice::Store already has version ${{ steps.ver.outputs.new }} ($msg). Nothing to do."
+              exit 0
+            fi
+            echo "::error::Upload refused ($code): $msg"
             exit 1
           fi
           state=$(echo "$up" | jq -r '.uploadState // empty')
