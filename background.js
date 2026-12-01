@@ -196,9 +196,19 @@ async function getRunnerTab() {
   if (!t) return { tab: await createRunnerTab() };
   await chrome.storage.session.set({ runnerTabId: t.id });
   if (t.discarded || t.status !== 'complete') {
-    if (t.discarded) chrome.tabs.reload(t.id).catch(() => {});
+    // 'unloaded' = a tab restored after a Chrome restart that is never loaded until clicked;
+    // 'loading' can also hang (network hiccup). Reload in those cases instead of waiting forever.
+    const { runnerWaitSince } = await chrome.storage.session.get('runnerWaitSince');
+    const now = Date.now();
+    if (!runnerWaitSince) await chrome.storage.session.set({ runnerWaitSince: now });
+    const stuck = runnerWaitSince && now - runnerWaitSince > 60000;
+    if (t.discarded || t.status === 'unloaded' || stuck) {
+      chrome.tabs.reload(t.id).catch(() => {});
+      await chrome.storage.session.set({ runnerWaitSince: now });
+    }
     return { error: 'Grafana tab is loading, will retry' };
   }
+  await chrome.storage.session.remove('runnerWaitSince');
   // A tab that failed to load (VPN down, network error) shows Chrome's error page under the
   // Grafana URL and rejects scripts. Reload it and try again next cycle.
   try {
